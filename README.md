@@ -118,14 +118,14 @@ file (`*.py` only); pass `code_dir=` to use a local copy.
 
 ```bash
 git clone https://github.com/Rikka-Botan/NexteraBERTv2.cpp && cd NexteraBERTv2.cpp
-export HF_TOKEN=...            # write access; the source repos are private
+export HF_TOKEN=...            # write access, to upload the -gguf repos
 bash scripts/quantize_all.sh
 ```
 
 The script builds the quantizer, creates `.venv`, and for each of the 92 v2 repos
 downloads the checkpoint, converts it, quantizes it to `F16 Q8_0 Q6_K Q5_K_M Q4_K_M`,
 compares every file with the PyTorch fp32 model, writes a model card with that
-table, and uploads everything to `<repo>-gguf` (private). A repo whose `-gguf` repo
+table, and uploads everything to `<repo>-gguf` (private unless `PUBLIC=1`). A repo whose `-gguf` repo
 is already complete is skipped, so an interrupted run can be started again. A file that
 drifts too far from the fp32 model fails its repo, which is then not uploaded: a
 classifier that agrees with the fp32 predictions on fewer than `MIN_AGREEMENT` (0.95)

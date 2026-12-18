@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Quantize every NexteraBERT v2 model on the Hub in one go (Linux, e.g. a cloud machine).
 #
-#   export HF_TOKEN=...                      # write access: the source repos are private
+#   export HF_TOKEN=...                      # write access, to upload the -gguf repos
 #   bash scripts/quantize_all.sh             # build, convert, quantize, verify, upload
 #
 #   ONLY=JaEn-tiny bash scripts/quantize_all.sh        # repos whose name contains this
