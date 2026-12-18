@@ -1,0 +1,680 @@
+[
+  {
+    "repo": "RikkaBotan/NexteraBERTv2-extratiny",
+    "status": "ok",
+    "verify": [
+      {
+        "file_type": "PyTorch fp32",
+        "mib": null,
+        "n": 1073,
+        "mlm_top1": 0.3812
+      },
+      {
+        "file_type": "F32",
+        "mib": 78.2,
+        "n": 1073,
+        "mlm_top1": 0.3812,
+        "agreement": 1.0,
+        "cosine": 1.0
+      },
+      {
+        "file_type": "Q8_0",
+        "mib": 23.7,
+        "n": 1073,
+        "mlm_top1": 0.3793,
+        "agreement": 0.986,
+        "cosine": 0.9998
+      },
+      {
+        "file_type": "Q6_K",
+        "mib": 19.7,
+        "n": 1073,
+        "mlm_top1": 0.3784,
+        "agreement": 0.9385,
+        "cosine": 0.998
+      },
+      {
+        "file_type": "Q5_K_M",
+        "mib": 17.6,
+        "n": 1073,
+        "mlm_top1": 0.3802,
+        "agreement": 0.9199,
+        "cosine": 0.9966
+      },
+      {
+        "file_type": "Q4_K_M",
+        "mib": 15.7,
+        "n": 1073,
+        "mlm_top1": 0.3663,
+        "agreement": 0.8341,
+        "cosine": 0.9909
+      }
+    ]
+  },
+  {
+    "repo": "RikkaBotan/NexteraBERTv2-JaEn-extratiny-jnli",
+    "target": "RikkaBotan/NexteraBERTv2-JaEn-extratiny-jnli-gguf",
+    "status": "ok",
+    "files": [
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jnli-F32.gguf",
+        "type": "F32",
+        "mib": 126.0
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jnli-F16.gguf",
+        "type": "F16",
+        "mib": 66.2
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jnli-Q8_0.gguf",
+        "type": "Q8_0",
+        "mib": 38.2
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jnli-Q6_K.gguf",
+        "type": "Q6_K",
+        "mib": 31.4
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jnli-Q5_K_M.gguf",
+        "type": "Q5_K_M",
+        "mib": 27.8
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jnli-Q4_K_M.gguf",
+        "type": "Q4_K_M",
+        "mib": 24.4
+      }
+    ],
+    "verify": [
+      {
+        "file_type": "PyTorch fp32",
+        "mib": null,
+        "n": 1457
+      },
+      {
+        "file_type": "F32",
+        "mib": 126.0,
+        "n": 1457,
+        "cosine": 1.0,
+        "agreement": 1.0
+      },
+      {
+        "file_type": "F16",
+        "mib": 66.2,
+        "n": 1457,
+        "cosine": 1.0,
+        "agreement": 1.0
+      },
+      {
+        "file_type": "Q8_0",
+        "mib": 38.2,
+        "n": 1457,
+        "cosine": 0.9999673366546631,
+        "agreement": 1.0
+      },
+      {
+        "file_type": "Q6_K",
+        "mib": 31.4,
+        "n": 1457,
+        "cosine": 0.9996728897094727,
+        "agreement": 0.9945092656142759
+      },
+      {
+        "file_type": "Q5_K_M",
+        "mib": 27.8,
+        "n": 1457,
+        "cosine": 0.9994245171546936,
+        "agreement": 0.9938229238160604
+      },
+      {
+        "file_type": "Q4_K_M",
+        "mib": 24.4,
+        "n": 1457,
+        "cosine": 0.9965069890022278,
+        "agreement": 0.9828414550446122
+      }
+    ],
+    "seconds": 276.5
+  },
+  {
+    "repo": "RikkaBotan/NexteraBERTv2-JaEn-extratiny-jsts",
+    "target": "RikkaBotan/NexteraBERTv2-JaEn-extratiny-jsts-gguf",
+    "status": "ok",
+    "files": [
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jsts-F32.gguf",
+        "type": "F32",
+        "mib": 126.0
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jsts-F16.gguf",
+        "type": "F16",
+        "mib": 66.2
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jsts-Q8_0.gguf",
+        "type": "Q8_0",
+        "mib": 38.2
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jsts-Q6_K.gguf",
+        "type": "Q6_K",
+        "mib": 31.4
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jsts-Q5_K_M.gguf",
+        "type": "Q5_K_M",
+        "mib": 27.8
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-jsts-Q4_K_M.gguf",
+        "type": "Q4_K_M",
+        "mib": 24.4
+      }
+    ],
+    "verify": [
+      {
+        "file_type": "PyTorch fp32",
+        "mib": null,
+        "n": 1457,
+        "spearman": 0.8449076531738187
+      },
+      {
+        "file_type": "F32",
+        "mib": 126.0,
+        "n": 1457,
+        "spearman": 0.8449076531738187,
+        "cosine": 0.9999999999999996
+      },
+      {
+        "file_type": "F16",
+        "mib": 66.2,
+        "n": 1457,
+        "spearman": 0.8449110309863908,
+        "cosine": 0.999999980342069
+      },
+      {
+        "file_type": "Q8_0",
+        "mib": 38.2,
+        "n": 1457,
+        "spearman": 0.8448274272099723,
+        "cosine": 0.9999846920535552
+      },
+      {
+        "file_type": "Q6_K",
+        "mib": 31.4,
+        "n": 1457,
+        "spearman": 0.8450892659894776,
+        "cosine": 0.9998635731797796
+      },
+      {
+        "file_type": "Q5_K_M",
+        "mib": 27.8,
+        "n": 1457,
+        "spearman": 0.8458483389920576,
+        "cosine": 0.9995749156603075
+      },
+      {
+        "file_type": "Q4_K_M",
+        "mib": 24.4,
+        "n": 1457,
+        "spearman": 0.8418794500334214,
+        "cosine": 0.9981547004872628
+      }
+    ],
+    "seconds": 41.4
+  },
+  {
+    "repo": "RikkaBotan/NexteraBERTv2-JaEn-extratiny-msmarco-ja",
+    "target": "RikkaBotan/NexteraBERTv2-JaEn-extratiny-msmarco-ja-gguf",
+    "status": "ok",
+    "files": [
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-msmarco-ja-F32.gguf",
+        "type": "F32",
+        "mib": 125.8
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-msmarco-ja-F16.gguf",
+        "type": "F16",
+        "mib": 66.1
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-msmarco-ja-Q8_0.gguf",
+        "type": "Q8_0",
+        "mib": 38.1
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-msmarco-ja-Q6_K.gguf",
+        "type": "Q6_K",
+        "mib": 31.3
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-msmarco-ja-Q5_K_M.gguf",
+        "type": "Q5_K_M",
+        "mib": 27.8
+      },
+      {
+        "file": "NexteraBERTv2-JaEn-extratiny-msmarco-ja-Q4_K_M.gguf",
+        "type": "Q4_K_M",
+        "mib": 24.4
+      }
+    ],
+    "verify": [
+      {
+        "file_type": "PyTorch fp32",
+        "mib": null,
+        "n": 2914
+      },
+      {
+        "file_type": "F32",
+        "mib": 125.8,
+        "n": 2914,
+        "cosine": 1.0
+      },
+      {
+        "file_type": "F16",
+        "mib": 66.1,
+        "n": 2914,
+        "cosine": 1.0
+      },
+      {
+        "file_type": "Q8_0",
+        "mib": 38.1,
+        "n": 2914,
+        "cosine": 0.9998579621315002
+      },
+      {
+        "file_type": "Q6_K",
+        "mib": 31.3,
+        "n": 2914,
+        "cosine": 0.9988813996315002
+      },
+      {
+        "file_type": "Q5_K_M",
+        "mib": 27.8,
+        "n": 2914,
+        "cosine": 0.9974539279937744
+      },
+      {
+        "file_type": "Q4_K_M",
+        "mib": 24.4,
+        "n": 2914,
+        "cosine": 0.9913619160652161
+      }
+    ],
+    "seconds": 206.0
+  },
+  {
+    "repo": "RikkaBotan/NexteraBERTv2-extratiny-mnli",
+    "target": "RikkaBotan/NexteraBERTv2-extratiny-mnli-gguf",
+    "status": "ok",
+    "files": [
+      {
+        "file": "NexteraBERTv2-extratiny-mnli-F32.gguf",
+        "type": "F32",
+        "mib": 78.0
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-mnli-F16.gguf",
+        "type": "F16",
+        "mib": 40.9
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-mnli-Q8_0.gguf",
+        "type": "Q8_0",
+        "mib": 23.6
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-mnli-Q6_K.gguf",
+        "type": "Q6_K",
+        "mib": 19.5
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-mnli-Q5_K_M.gguf",
+        "type": "Q5_K_M",
+        "mib": 17.4
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-mnli-Q4_K_M.gguf",
+        "type": "Q4_K_M",
+        "mib": 15.5
+      }
+    ],
+    "verify": [
+      {
+        "file_type": "PyTorch fp32",
+        "mib": null,
+        "n": 2000,
+        "acc": 0.814
+      },
+      {
+        "file_type": "F32",
+        "mib": 78.0,
+        "n": 2000,
+        "acc": 0.814,
+        "cosine": 1.0,
+        "agreement": 1.0
+      },
+      {
+        "file_type": "F16",
+        "mib": 40.9,
+        "n": 2000,
+        "acc": 0.814,
+        "cosine": 1.0,
+        "agreement": 0.9995
+      },
+      {
+        "file_type": "Q8_0",
+        "mib": 23.6,
+        "n": 2000,
+        "acc": 0.8135,
+        "cosine": 0.9999573826789856,
+        "agreement": 0.9995
+      },
+      {
+        "file_type": "Q6_K",
+        "mib": 19.5,
+        "n": 2000,
+        "acc": 0.8135,
+        "cosine": 0.9996158480644226,
+        "agreement": 0.995
+      },
+      {
+        "file_type": "Q5_K_M",
+        "mib": 17.4,
+        "n": 2000,
+        "acc": 0.813,
+        "cosine": 0.9986972808837891,
+        "agreement": 0.99
+      },
+      {
+        "file_type": "Q4_K_M",
+        "mib": 15.5,
+        "n": 2000,
+        "acc": 0.813,
+        "cosine": 0.9951511025428772,
+        "agreement": 0.982
+      }
+    ],
+    "seconds": 228.7
+  },
+  {
+    "repo": "RikkaBotan/NexteraBERTv2-extratiny-msmarco",
+    "target": "RikkaBotan/NexteraBERTv2-extratiny-msmarco-gguf",
+    "status": "ok",
+    "files": [
+      {
+        "file": "NexteraBERTv2-extratiny-msmarco-F32.gguf",
+        "type": "F32",
+        "mib": 77.8
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-msmarco-F16.gguf",
+        "type": "F16",
+        "mib": 40.8
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-msmarco-Q8_0.gguf",
+        "type": "Q8_0",
+        "mib": 23.5
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-msmarco-Q6_K.gguf",
+        "type": "Q6_K",
+        "mib": 19.5
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-msmarco-Q5_K_M.gguf",
+        "type": "Q5_K_M",
+        "mib": 17.4
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-msmarco-Q4_K_M.gguf",
+        "type": "Q4_K_M",
+        "mib": 15.4
+      }
+    ],
+    "verify": [
+      {
+        "file_type": "PyTorch fp32",
+        "mib": null,
+        "n": 3000,
+        "spearman": 0.7988903854913402
+      },
+      {
+        "file_type": "F32",
+        "mib": 77.8,
+        "n": 3000,
+        "spearman": 0.7988903854913402,
+        "cosine": 1.0
+      },
+      {
+        "file_type": "F16",
+        "mib": 40.8,
+        "n": 3000,
+        "spearman": 0.7989011744651188,
+        "cosine": 1.0
+      },
+      {
+        "file_type": "Q8_0",
+        "mib": 23.5,
+        "n": 3000,
+        "spearman": 0.7989489661334589,
+        "cosine": 0.999821126461029
+      },
+      {
+        "file_type": "Q6_K",
+        "mib": 19.5,
+        "n": 3000,
+        "spearman": 0.7987152999617259,
+        "cosine": 0.9983068704605103
+      },
+      {
+        "file_type": "Q5_K_M",
+        "mib": 17.4,
+        "n": 3000,
+        "spearman": 0.7975389308256358,
+        "cosine": 0.997242271900177
+      },
+      {
+        "file_type": "Q4_K_M",
+        "mib": 15.4,
+        "n": 3000,
+        "spearman": 0.7972625712050492,
+        "cosine": 0.9924488067626953
+      }
+    ],
+    "seconds": 120.6
+  },
+  {
+    "repo": "RikkaBotan/NexteraBERTv2-extratiny-sst2",
+    "target": "RikkaBotan/NexteraBERTv2-extratiny-sst2-gguf",
+    "status": "ok",
+    "files": [
+      {
+        "file": "NexteraBERTv2-extratiny-sst2-F32.gguf",
+        "type": "F32",
+        "mib": 78.0
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-sst2-F16.gguf",
+        "type": "F16",
+        "mib": 40.9
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-sst2-Q8_0.gguf",
+        "type": "Q8_0",
+        "mib": 23.6
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-sst2-Q6_K.gguf",
+        "type": "Q6_K",
+        "mib": 19.5
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-sst2-Q5_K_M.gguf",
+        "type": "Q5_K_M",
+        "mib": 17.4
+      },
+      {
+        "file": "NexteraBERTv2-extratiny-sst2-Q4_K_M.gguf",
+        "type": "Q4_K_M",
+        "mib": 15.5
+      }
+    ],
+    "verify": [
+      {
+        "file_type": "PyTorch fp32",
+        "mib": null,
+        "n": 872,
+        "acc": 0.9094036697247706
+      },
+      {
+        "file_type": "F32",
+        "mib": 78.0,
+        "n": 872,
+        "acc": 0.9094036697247706,
+        "cosine": 1.0,
+        "agreement": 1.0
+      },
+      {
+        "file_type": "F16",
+        "mib": 40.9,
+        "n": 872,
+        "acc": 0.9094036697247706,
+        "cosine": 0.9999999403953552,
+        "agreement": 1.0
+      },
+      {
+        "file_type": "Q8_0",
+        "mib": 23.6,
+        "n": 872,
+        "acc": 0.908256880733945,
+        "cosine": 0.9998008012771606,
+        "agreement": 0.9988532110091743
+      },
+      {
+        "file_type": "Q6_K",
+        "mib": 19.5,
+        "n": 872,
+        "acc": 0.9071100917431193,
+        "cosine": 0.9991903901100159,
+        "agreement": 0.9977064220183486
+      },
+      {
+        "file_type": "Q5_K_M",
+        "mib": 17.4,
+        "n": 872,
+        "acc": 0.908256880733945,
+        "cosine": 0.9988837242126465,
+        "agreement": 0.9965596330275229
+      },
+      {
+        "file_type": "Q4_K_M",
+        "mib": 15.5,
+        "n": 872,
+        "acc": 0.908256880733945,
+        "cosine": 0.9909970164299011,
+        "agreement": 0.9919724770642202
+      }
+    ],
+    "seconds": 136.4
+  },
+  {
+    "repo": "RikkaBotan/NexteraBERTv2-small-mnli",
+    "target": "RikkaBotan/NexteraBERTv2-small-mnli-gguf",
+    "status": "ok",
+    "files": [
+      {
+        "file": "NexteraBERTv2-small-mnli-F32.gguf",
+        "type": "F32",
+        "mib": 240.0
+      },
+      {
+        "file": "NexteraBERTv2-small-mnli-F16.gguf",
+        "type": "F16",
+        "mib": 122.3
+      },
+      {
+        "file": "NexteraBERTv2-small-mnli-Q8_0.gguf",
+        "type": "Q8_0",
+        "mib": 67.1
+      },
+      {
+        "file": "NexteraBERTv2-small-mnli-Q6_K.gguf",
+        "type": "Q6_K",
+        "mib": 55.3
+      },
+      {
+        "file": "NexteraBERTv2-small-mnli-Q5_K_M.gguf",
+        "type": "Q5_K_M",
+        "mib": 49.6
+      },
+      {
+        "file": "NexteraBERTv2-small-mnli-Q4_K_M.gguf",
+        "type": "Q4_K_M",
+        "mib": 44.2
+      }
+    ],
+    "verify": [
+      {
+        "file_type": "PyTorch fp32",
+        "mib": null,
+        "n": 2000,
+        "acc": 0.869
+      },
+      {
+        "file_type": "F32",
+        "mib": 240.0,
+        "n": 2000,
+        "acc": 0.869,
+        "cosine": 1.0,
+        "agreement": 1.0
+      },
+      {
+        "file_type": "F16",
+        "mib": 122.3,
+        "n": 2000,
+        "acc": 0.869,
+        "cosine": 1.0,
+        "agreement": 1.0
+      },
+      {
+        "file_type": "Q8_0",
+        "mib": 67.1,
+        "n": 2000,
+        "acc": 0.8685,
+        "cosine": 0.9999750852584839,
+        "agreement": 0.998
+      },
+      {
+        "file_type": "Q6_K",
+        "mib": 55.3,
+        "n": 2000,
+        "acc": 0.867,
+        "cosine": 0.9997550249099731,
+        "agreement": 0.996
+      },
+      {
+        "file_type": "Q5_K_M",
+        "mib": 49.6,
+        "n": 2000,
+        "acc": 0.868,
+        "cosine": 0.9989438652992249,
+        "agreement": 0.993
+      },
+      {
+        "file_type": "Q4_K_M",
+        "mib": 44.2,
+        "n": 2000,
+        "acc": 0.8685,
+        "cosine": 0.9976218342781067,
+        "agreement": 0.9885
+      }
+    ],
+    "seconds": 569.9
+  }
+]
