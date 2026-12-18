@@ -1,8 +1,24 @@
+![NexteraBERT v2](assets/NexteraBERTv2_logo.webp)
+
 # NexteraBERTv2.cpp
 
-GGUF conversion and quantization for [NexteraBERT v2](https://huggingface.co/RikkaBotan/NexteraBERTv2-base),
-built on [ggml](https://github.com/ggml-org/ggml) (the tensor library of llama.cpp).
-The counterpart of [NexteraBERT.cpp](https://github.com/Rikka-Botan/NexteraBERT.cpp) for the v2 models.
+GGUF conversion and quantization for NexteraBERT v2, built on
+[ggml](https://github.com/ggml-org/ggml) (the tensor library of llama.cpp). It is the
+counterpart of [NexteraBERT.cpp](https://github.com/Rikka-Botan/NexteraBERT.cpp) for
+the v2 models.
+
+NexteraBERT v2 is a fast, long-context bidirectional encoder. Each block has a token
+mixer and a squared-ReLU MLP. The token mixers are:
+
+- **MultiheadLily**: an input-dependent gating liquid mixer derived from liquid
+  time-constant networks. Its cost is linear in input length.
+- **Sliding-window attention**: attention within a 256-token window.
+- **Full attention**: global attention with SSSMax (Stable Scalable-Softmax).
+- **BGM2S**: a bidirectional grouped-query state-space mixer. Its cost is linear in
+  input length.
+
+This repository turns the v2 models on the Hugging Face Hub into quantized GGUF files
+and measures what each file type costs in accuracy:
 
 | Step | Tool |
 |---|---|
@@ -12,15 +28,63 @@ The counterpart of [NexteraBERT.cpp](https://github.com/Rikka-Botan/NexteraBERT.
 | accuracy of a file against the fp32 model | `python/verify.py` |
 | every model on the Hub at once | `scripts/quantize_all.sh` / `python/quantize_all.py` |
 
-All three kinds of v2 repo are covered: the pretrained encoders (with the masked-LM
-head), the GLUE / JGLUE models (with the classifier and the label names), and the
-MS MARCO sentence-embedding models (mean pooling).
+All three kinds of v2 repository are covered: the pretrained encoders (with the
+masked-LM head), the GLUE / JGLUE models (with the classifier and the label names),
+and the MS MARCO sentence-embedding models (mean pooling).
 
 > **Scope.** This repository makes and checks the files. It does not contain a C++
 > inference runtime for the v2 mixers (BGM2S, MUDD, the exclusive gate), so the
 > files are run through the PyTorch model, which dequantizes them on load: they are
 > smaller on disk, not faster. llama.cpp itself does not know this architecture and
 > cannot load them.
+
+## Model family
+
+English:
+
+| Model | Parameters | Blocks | Width | Quantized files |
+|---|---:|---:|---:|---|
+| [NexteraBERTv2-extratiny](https://huggingface.co/RikkaBotan/NexteraBERTv2-extratiny) | 19.6M | 13 | 256 | [NexteraBERTv2-extratiny-gguf](https://huggingface.co/RikkaBotan/NexteraBERTv2-extratiny-gguf) |
+| [NexteraBERTv2-tiny](https://huggingface.co/RikkaBotan/NexteraBERTv2-tiny) | 34.2M | 13 | 384 | [NexteraBERTv2-tiny-gguf](https://huggingface.co/RikkaBotan/NexteraBERTv2-tiny-gguf) |
+| [NexteraBERTv2-small](https://huggingface.co/RikkaBotan/NexteraBERTv2-small) | 62.0M | 18 | 512 | [NexteraBERTv2-small-gguf](https://huggingface.co/RikkaBotan/NexteraBERTv2-small-gguf) |
+| [NexteraBERTv2-base](https://huggingface.co/RikkaBotan/NexteraBERTv2-base) | 128.8M | 20 | 768 | [NexteraBERTv2-base-gguf](https://huggingface.co/RikkaBotan/NexteraBERTv2-base-gguf) |
+
+Japanese-English:
+
+| Model | Parameters | Blocks | Width | Quantized files |
+|---|---:|---:|---:|---|
+| [NexteraBERTv2-JaEn-extratiny](https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny) | 31.5M | 13 | 256 | [NexteraBERTv2-JaEn-extratiny-gguf](https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny-gguf) |
+| [NexteraBERTv2-JaEn-tiny](https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-tiny) | 52.1M | 13 | 384 | [NexteraBERTv2-JaEn-tiny-gguf](https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-tiny-gguf) |
+| [NexteraBERTv2-JaEn-small](https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small) | 85.8M | 18 | 512 | [NexteraBERTv2-JaEn-small-gguf](https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-gguf) |
+| [NexteraBERTv2-JaEn-base](https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-base) | 164.5M | 20 | 768 | [NexteraBERTv2-JaEn-base-gguf](https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-base-gguf) |
+
+Every fine-tuned model has a quantized repository of the same name with `-gguf`
+appended: the GLUE models (`-cola`, `-sst2`, `-mrpc`, `-stsb`, `-qqp`, `-mnli`,
+`-qnli`, `-rte`), the JGLUE models (`-jcomqa`, `-jcola`, `-jnli`, `-jsick`, `-jsnli`,
+`-kurte`, `-jsts`, `-livedoor`, `-toxicity`, `-marc_ja`, `-wrime`), and the
+sentence-embedding models (`-msmarco`, `-msmarco-ja`).
+
+## Results
+
+Each file is dequantized and run in the same PyTorch model as the original weights,
+so the only difference is the quantization. Scores are multiplied by 100.
+
+| Model | Metric | fp32 | Q8_0 | Q5_K_M | Q4_K_M |
+|---|---|---:|---:|---:|---:|
+| extratiny-sst2 | accuracy | 90.94 | 90.83 | 90.83 | 90.83 |
+| extratiny-mnli | accuracy | 81.40 | 81.35 | 81.30 | 81.30 |
+| small-mnli | accuracy | 86.90 | 86.85 | 86.80 | 86.85 |
+| extratiny-msmarco | STS-B Spearman | 79.89 | 79.89 | 79.75 | 79.73 |
+| JaEn-extratiny-jsts | JSTS Spearman | 84.49 | 84.48 | 84.58 | 84.19 |
+| JaEn-extratiny-wrime | accuracy | 89.20 | 89.20 | 89.60 | 88.80 |
+| JaEn-extratiny-jcomqa | accuracy | 75.60 | 75.40 | 74.00 | 75.20 |
+| extratiny (encoder) | MLM top-1 | 38.12 | 37.93 | 38.02 | 36.63 |
+
+The classifiers and the embedding models keep their score down to Q4_K_M. The
+pretrained encoder loses about 1.5 points of masked-token accuracy at Q4_K_M and
+stays within 0.3 points at Q5_K_M and above. The Japanese-English base encoder
+shrinks from 634 MiB (F32) to 113 MiB (Q4_K_M); the English extratiny encoder from
+78 MiB to 16 MiB.
 
 ## Quick start
 
@@ -97,12 +161,15 @@ back as in llama.cpp (Q4_K → Q5_0, Q5_K → Q5_1, Q6_K → Q8_0). The tiny mod
 
 `nexterabertv2-quantize in.gguf out.gguf TYPE [threads] [--tensor-type PATTERN=TYPE]`
 
-## Accuracy
+## Accuracy in detail
 
-Measured with `python/verify.py`: each file is dequantized and run in the same
-PyTorch model as the original weights, on CPU in fp32. "Agreement" is the share of
+Measured with `python/verify.py` on CPU in fp32. "Agreement" is the share of
 predictions equal to the fp32 model's; "cosine" compares logits (classifier),
-embeddings (embedder), or mean-pooled hidden states (encoder).
+embeddings (embedder), or mean-pooled hidden states (encoder). WRIME and
+JCommonsenseQA in the table above use 500 validation examples each.
+
+<details>
+<summary>Per-model tables</summary>
 
 **NexteraBERTv2-extratiny** (1073 examples)
 
@@ -115,7 +182,7 @@ embeddings (embedder), or mean-pooled hidden states (encoder).
 | Q5_K_M | 17.6 | 38.02 | 91.99 | 0.9966 |
 | Q4_K_M | 15.7 | 36.63 | 83.41 | 0.9909 |
 
-**NexteraBERTv2-JaEn-extratiny-jnli** (1457 examples)
+**NexteraBERTv2-JaEn-extratiny-jnli** (1457 JSTS sentence pairs, no labels)
 
 | File type | MiB | Agree. | Cosine |
 |---|---:|---:|---:|
@@ -139,7 +206,7 @@ embeddings (embedder), or mean-pooled hidden states (encoder).
 | Q5_K_M | 27.8 | 84.58 | 0.9996 |
 | Q4_K_M | 24.4 | 84.19 | 0.9982 |
 
-**NexteraBERTv2-JaEn-extratiny-msmarco-ja** (2914 examples)
+**NexteraBERTv2-JaEn-extratiny-msmarco-ja** (2914 JSTS sentences)
 
 | File type | MiB | Cosine |
 |---|---:|---:|
@@ -199,12 +266,38 @@ embeddings (embedder), or mean-pooled hidden states (encoder).
 | Q5_K_M | 49.6 | 86.80 | 99.30 | 0.9989 |
 | Q4_K_M | 44.2 | 86.85 | 98.85 | 0.9976 |
 
+</details>
+
 ## Tests of the conversion
 
 `verify.py` exits with status 1 if the F32 file does not reproduce the Hub
 checkpoint (1 − cosine > 1e-3). In every model checked the F32 file matched exactly
 (cosine 1.0000, agreement 100%).
 
+## Files
+
+- `python/convert_hf_to_gguf.py`: Hugging Face checkpoint to float GGUF
+- `tools/quantize.cpp`: the quantizer (`nexterabertv2-quantize`)
+- `python/nexterabert_v2_gguf.py`: loads a GGUF file into the PyTorch model
+- `python/verify.py`: compares GGUF files with the fp32 model
+- `python/quantize_all.py`, `scripts/quantize_all.sh`: all models on the Hub at once
+- `results/`: the measurements quoted above
+
 ## License
 
-MIT. ggml is MIT (© the ggml authors).
+The code in this repository is MIT. ggml is MIT (© the ggml authors).
+
+A quantized model keeps the license of the model it was made from. The pretrained
+encoders are MIT. A fine-tuned model follows its fine-tuning data where that data
+is non-commercial, no-derivatives, or share-alike (for example CC BY-NC 4.0 for the
+MS MARCO models and CC BY-NC-ND 4.0 for the WRIME models); see the License section
+of each model card.
+
+## 🩵 About me 🩵
+
+Japanese independent researcher having shy and pampered personality. Twin-tail hair is a charm point. Interested in nlp. Usually using python and C.
+
+X(Twitter):
+https://twitter.com/peony__snow
+
+![RikkaBotan Logo](https://huggingface.co/RikkaBotan/NexteraBERT-Mezzoforte-220M-en/resolve/main/assets/RikkaBotan_Logo.png)
