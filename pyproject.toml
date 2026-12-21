@@ -1,7 +1,7 @@
 [project]
 name = "nexterabertv2-cpp"
-version = "0.1.0"
-description = "GGUF conversion and quantization for NexteraBERT v2, built on ggml"
+version = "0.2.0"
+description = "GGUF conversion, quantization and CPU inference for NexteraBERT v2, built on ggml"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -10,11 +10,13 @@ dependencies = [
     "safetensors",
     "gguf>=0.10",
     "huggingface_hub",
+    "tokenizers",
 ]
 
 [project.optional-dependencies]
-# Needed to load a GGUF file into PyTorch and to compare it with the fp32 model
-# (python/nexterabert_v2_gguf.py, python/verify.py).
+# Needed to compare a GGUF file with the PyTorch fp32 model and to time both
+# (python/verify.py, python/bench.py), and to load a file into PyTorch
+# (python/nexterabert_v2_gguf.py). Running a file needs none of these.
 verify = [
     "torch",
     "transformers>=5.10",

@@ -1,0 +1,33 @@
+{
+  "repo": "RikkaBotan/NexteraBERTv2-extratiny-msmarco",
+  "runtime": "cpp",
+  "rows": [
+    {
+      "file_type": "PyTorch fp32",
+      "mib": null,
+      "n": 1000,
+      "spearman": 0.8582098327518596
+    },
+    {
+      "file_type": "F32",
+      "mib": 77.8,
+      "n": 1000,
+      "spearman": 0.8582098945432214,
+      "cosine": 1.0
+    },
+    {
+      "file_type": "Q8_0",
+      "mib": 23.5,
+      "n": 1000,
+      "spearman": 0.8584921491044784,
+      "cosine": 0.9993091225624084
+    },
+    {
+      "file_type": "Q4_K_M",
+      "mib": 15.4,
+      "n": 1000,
+      "spearman": 0.8564366225712641,
+      "cosine": 0.992340624332428
+    }
+  ]
+}

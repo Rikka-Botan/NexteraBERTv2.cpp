@@ -5,9 +5,12 @@
         models/NexteraBERTv2-tiny-f32.gguf models/NexteraBERTv2-tiny-Q4_K_M.gguf
 
 The first argument is the original Hub repo (the reference); the rest are GGUF files
-converted from it. Each file is dequantized and loaded into the same PyTorch model
-(``nexterabert_v2_gguf.load_model``), so the only difference from the reference is
-the quantization of the weights. What is measured follows the kind of model:
+converted from it. By default each file runs in the C++ runtime (``--runtime cpp``,
+the library built from ``src/nexterabertv2.cpp``): what is measured is what a user of
+the file gets, weight quantization and the runtime's int8 arithmetic together.
+``--runtime torch`` instead dequantizes the file into the same PyTorch model
+(``nexterabert_v2_gguf.load_model``), which isolates the quantization of the weights.
+What is measured follows the kind of model:
 
     encoder      masked-LM top-1 accuracy on masked positions, agreement with the
                  reference's prediction, cosine of the mean-pooled hidden states
@@ -189,6 +192,64 @@ def run_classifier(model, tok, a, b, task, batch_size, max_len, device, choices=
     return torch.cat(logits)
 
 
+def _rows(enc, runtime):
+    """(token ids, segment ids or None) of each row of a padded batch, padding removed."""
+    lens = enc["attention_mask"].sum(1).tolist()
+    ids = [row[:n] for row, n in zip(enc["input_ids"].tolist(), lens)]
+    types = None
+    if runtime.n_token_types > 0 and "token_type_ids" in enc:
+        types = [row[:n] for row, n in zip(enc["token_type_ids"].tolist(), lens)]
+    return ids, types
+
+
+def cpp_encoder(runtime, tok, texts, mask_seed, batch_size, max_len):
+    """``run_encoder`` through the C++ runtime: the same masked positions, one text a pass."""
+    rng = np.random.default_rng(mask_seed)
+    special = set(tok.all_special_ids)
+    preds, golds = [], []
+    for sl in batches(len(texts), batch_size):
+        enc = tok(texts[sl], padding=True, truncation=True, max_length=max_len, return_tensors="pt")
+        ids = enc["input_ids"].clone()
+        maskable = torch.tensor([[int(t) not in special for t in row] for row in ids.tolist()])
+        chosen = torch.from_numpy(rng.random(ids.shape) < 0.15) & maskable
+        golds.append(ids[chosen].numpy())
+        ids[chosen] = tok.mask_token_id
+        for row, pick, n in zip(ids.tolist(), chosen.tolist(), enc["attention_mask"].sum(1).tolist()):
+            pos = [i for i in range(n) if pick[i]]
+            if pos:
+                preds.append(runtime.mlm_logits(row[:n], pos).argmax(-1))
+    return np.concatenate(preds), np.concatenate(golds)
+
+
+def cpp_hidden(runtime, tok, a, b, batch_size, max_len):
+    out = []
+    for texts in ([a] if b is None else [a, b]):
+        rows = []
+        for sl in batches(len(texts), batch_size):
+            enc = tok(texts[sl], padding=True, truncation=True, max_length=max_len, return_tensors="pt")
+            rows.append(torch.from_numpy(runtime.encode_ids(_rows(enc, runtime)[0], normalize=False)))
+        out.append(torch.cat(rows))
+    return out
+
+
+def cpp_classifier(runtime, tok, a, b, task, batch_size, max_len, choices=None):
+    logits = []
+    for sl in batches(len(a), batch_size):
+        width = 0
+        if task == "multiple-choice":
+            cands = choices[sl] if choices else [[x, y] for x, y in zip(a[sl], b[sl])]
+            width = len(cands[0])
+            enc = tok([x for x in a[sl] for _ in range(width)], [c for row in cands for c in row],
+                      padding=True, truncation=True, max_length=max_len, return_tensors="pt")
+        else:
+            enc = tok(a[sl], b[sl] if b else None, padding=True, truncation=True,
+                      max_length=max_len, return_tensors="pt")
+        ids, types = _rows(enc, runtime)
+        out = torch.from_numpy(runtime.logits_ids(ids, types))
+        logits.append(out.view(-1, width) if width else out)
+    return torch.cat(logits)
+
+
 def cosine(x, y):
     return float(torch.nn.functional.cosine_similarity(x, y, dim=-1).mean())
 
@@ -200,7 +261,12 @@ def main():
     ap.add_argument("--limit", type=int, default=1000, help="examples to evaluate (0: all)")
     ap.add_argument("--batch_size", type=int, default=32)
     ap.add_argument("--max_len", type=int, default=128)
-    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    ap.add_argument("--runtime", choices=("cpp", "torch"), default="cpp",
+                    help="what runs the GGUF files: the C++ runtime (default) or PyTorch "
+                         "holding the dequantized weights")
+    ap.add_argument("--threads", type=int, default=0, help="C++ runtime threads (0: auto)")
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu",
+                    help="device of the PyTorch reference (and of --runtime torch)")
     ap.add_argument("--tolerance", type=float, default=1e-3,
                     help="largest 1 - cosine allowed between the f32 file and the reference")
     ap.add_argument("--output", type=Path, default=None)
@@ -215,19 +281,26 @@ def main():
     first = None
     rows, ref_out = [], None
 
-    def evaluate(model, tok, kind, cls_task):
+    def evaluate(model, tok, kind, cls_task, cpp=False):
         a, b, labels, met, choices = load_pairs(lang, task, args.limit)
+        bs, ml, dev = args.batch_size, args.max_len, args.device
         if kind == "encoder":
             texts = a + (b or [])
-            preds, golds = run_encoder(model, tok, texts, 0, args.batch_size, args.max_len, args.device)
-            (pooled,) = run_hidden(model, tok, texts, None, args.batch_size, args.max_len, args.device)
+            if cpp:
+                preds, golds = cpp_encoder(model, tok, texts, 0, bs, ml)
+                (pooled,) = cpp_hidden(model, tok, texts, None, bs, ml)
+            else:
+                preds, golds = run_encoder(model, tok, texts, 0, bs, ml, dev)
+                (pooled,) = run_hidden(model, tok, texts, None, bs, ml, dev)
             return {"pred": preds, "gold": golds, "vec": pooled, "metric": "mlm_top1"}
         if kind == "embedder":
-            ea, eb = run_hidden(model, tok, a, b, args.batch_size, args.max_len, args.device)
+            ea, eb = cpp_hidden(model, tok, a, b, bs, ml) if cpp else run_hidden(model, tok, a, b, bs, ml, dev)
             sims = torch.nn.functional.cosine_similarity(ea, eb).numpy()
             return {"vec": torch.cat([ea, eb]), "score": sims, "gold": labels, "metric": met}
-        logits = run_classifier(model, tok, a, b, cls_task, args.batch_size, args.max_len,
-                                args.device, choices)
+        if cpp:
+            logits = cpp_classifier(model, tok, a, b, cls_task, bs, ml, choices)
+        else:
+            logits = run_classifier(model, tok, a, b, cls_task, bs, ml, dev, choices)
         pred = logits.squeeze(-1).numpy() if logits.shape[-1] == 1 else logits.argmax(-1).numpy()
         return {"vec": logits, "pred": pred, "gold": labels, "metric": met,
                 "regression": logits.shape[-1] == 1}
@@ -267,7 +340,15 @@ def main():
             rows.append(summarize("PyTorch fp32", out, None))
             ref_out = out
             del ref
-        out = evaluate(model, tok, kind, cls_task)
+        if args.runtime == "cpp":
+            from nexterabertv2_cpp import NexteraBERTv2
+            del model
+            # one runtime at a time: two thread pools in a process fight over the cores
+            with NexteraBERTv2(path, n_threads=args.threads) as runtime:
+                out = evaluate(runtime, tok, kind, cls_task, cpp=True)
+            model = None
+        else:
+            out = evaluate(model, tok, kind, cls_task)
         row = summarize(file_type(meta), out, round(path.stat().st_size / 2**20, 1))
         rows.append(row)
         if first is None:
@@ -276,7 +357,8 @@ def main():
 
     keys = [k for k in ("mlm_top1", "mcc", "acc", "f1", "spearman", "agreement", "cosine") if
             any(k in r for r in rows)]
-    print(f"\n{args.repo}  ({rows[0].get('n', '?')} examples / masked positions)")
+    runs = "C++ runtime" if args.runtime == "cpp" else "PyTorch, dequantized weights"
+    print(f"\n{args.repo}  ({rows[0].get('n', '?')} examples / masked positions; files run in: {runs})")
     print(f"{'file type':14s}{'MiB':>8s}" + "".join(f"{k:>12s}" for k in keys))
     for r in rows:
         mib = f"{r['mib']:.1f}" if r["mib"] else "-"
@@ -284,7 +366,7 @@ def main():
               "".join(f"{r[k]:12.4f}" if k in r else f"{'-':>12s}" for k in keys))
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps({"repo": args.repo, "rows": rows}, indent=2), encoding="utf-8")
+        args.output.write_text(json.dumps({"repo": args.repo, "runtime": args.runtime, "rows": rows}, indent=2), encoding="utf-8")
     f32 = [r for r in rows if r["file_type"] == "F32"]
     if f32 and 1 - f32[0]["cosine"] > args.tolerance:
         print(f"FAIL: the f32 file differs from the reference (cosine {f32[0]['cosine']:.6f})")

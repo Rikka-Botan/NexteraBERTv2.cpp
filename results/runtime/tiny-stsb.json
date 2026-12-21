@@ -1,0 +1,33 @@
+{
+  "repo": "RikkaBotan/NexteraBERTv2-tiny-stsb",
+  "runtime": "cpp",
+  "rows": [
+    {
+      "file_type": "PyTorch fp32",
+      "mib": null,
+      "n": 500,
+      "spearman": 0.9313698764128322
+    },
+    {
+      "file_type": "F32",
+      "mib": 133.9,
+      "n": 500,
+      "spearman": 0.9313698987658005,
+      "cosine": 0.9999999999999367
+    },
+    {
+      "file_type": "Q8_0",
+      "mib": 38.6,
+      "n": 500,
+      "spearman": 0.9311864717596856,
+      "cosine": 0.999978138307819
+    },
+    {
+      "file_type": "Q4_K_M",
+      "mib": 28.8,
+      "n": 500,
+      "spearman": 0.9311448913625503,
+      "cosine": 0.9998354686679112
+    }
+  ]
+}

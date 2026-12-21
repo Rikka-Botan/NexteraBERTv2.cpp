@@ -1,0 +1,36 @@
+{
+  "repo": "RikkaBotan/NexteraBERTv2-small-mnli",
+  "runtime": "cpp",
+  "rows": [
+    {
+      "file_type": "PyTorch fp32",
+      "mib": null,
+      "n": 500,
+      "acc": 0.854
+    },
+    {
+      "file_type": "F32",
+      "mib": 240.0,
+      "n": 500,
+      "acc": 0.854,
+      "cosine": 1.0,
+      "agreement": 1.0
+    },
+    {
+      "file_type": "Q8_0",
+      "mib": 67.1,
+      "n": 500,
+      "acc": 0.854,
+      "cosine": 0.9996092319488525,
+      "agreement": 0.998
+    },
+    {
+      "file_type": "Q4_K_M",
+      "mib": 44.2,
+      "n": 500,
+      "acc": 0.846,
+      "cosine": 0.9977322220802307,
+      "agreement": 0.992
+    }
+  ]
+}

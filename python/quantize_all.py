@@ -12,7 +12,8 @@ MS MARCO embedders of ``--owner``):
   1. download config, weights and tokenizer                (work/<name>/src)
   2. convert to <name>-F32.gguf                            (python/convert_hf_to_gguf.py)
   3. quantize to each of --types                           (nexterabertv2-quantize)
-  4. with --verify: compare every file with the PyTorch fp32 model (python/verify.py);
+  4. with --verify: run every file in the C++ runtime and compare it with the PyTorch
+     fp32 model (python/verify.py; --verify_runtime torch dequantizes into PyTorch instead);
      the table goes on the card, and a file whose cosine with the reference falls
      below --min_cosine marks the repo as failed (it is not uploaded)
   5. write the model card
@@ -23,13 +24,14 @@ A repo whose -gguf repo already holds every requested file is skipped (--force
 redoes it), so an interrupted run can simply be started again. The summary is written
 to results/quantize_all.json; the exit status is 1 if any repo failed.
 
-Needs the quantizer built first:  cmake -B build && cmake --build build --config Release -j
+Needs the quantizer and the runtime built first:  cmake -B build && cmake --build build --config Release -j
 The Hub token is read from the environment (HF_TOKEN) or the cached login.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -83,7 +85,7 @@ def quantizer_path(arg):
                      "  cmake -B build && cmake --build build --config Release -j")
 
 
-def model_card(repo, lang, kind, task, files, verify_rows, code_url, license="mit"):
+def model_card(repo, lang, kind, task, files, verify_rows, code_url, license="mit", runtime="cpp"):
     name = repo.split("/")[-1]
     pipeline = {"encoder": "fill-mask", "embedder": "sentence-similarity"}.get(kind, "text-classification")
     languages = "  - ja\n  - en" if lang == "jaen" else "  - en"
@@ -101,10 +103,14 @@ def model_card(repo, lang, kind, task, files, verify_rows, code_url, license="mi
             (f"{100 * r[k]:.2f}" if k != "cosine" else f"{r[k]:.4f}") if k in r else "-"
             for k in keys) + " |" for r in verify_rows)
         n = verify_rows[0].get("n", "?")
+        ran = ("Each file is run by the C++ runtime of NexteraBERTv2.cpp (int8 arithmetic for the\n"
+               "quantized types) and compared with the original weights in PyTorch."
+               if runtime == "cpp" else
+               "Each file is dequantized and run in the same PyTorch model as the original weights,\n"
+               "so the only difference is the quantization.")
         accuracy = f"""## Accuracy against the fp32 model
 
-Each file is dequantized and run in the same PyTorch model as the original weights,
-so the only difference is the quantization. Scores other than the cosine are
+{ran} Scores other than the cosine are
 multiplied by 100; {n} validation examples (masked positions for an encoder).
 
 {head}
@@ -113,22 +119,11 @@ multiplied by 100; {n} validation examples (masked positions for an encoder).
 
 """
     usage = {
-        "encoder": """inputs = tokenizer(f"The capital of France is {tokenizer.mask_token}.", return_tensors="pt")
-with torch.no_grad():
-    logits = model(**inputs).logits
-position = (inputs["input_ids"][0] == tokenizer.mask_token_id).nonzero()[0, 0]
-print(tokenizer.decode(logits[0, position].argmax()))""",
-        "embedder": """from nexterabert_v2_gguf import mean_pool
-
-batch = tokenizer(["first text", "second text"], padding=True, return_tensors="pt")
-with torch.no_grad():
-    hidden = model(**batch).last_hidden_state
-embeddings = torch.nn.functional.normalize(mean_pool(hidden, batch["attention_mask"]), dim=-1)
+        "encoder": """print(model.fill_mask("The capital of France is [MASK]."))   # top candidates per mask
+embeddings = model.encode(["first text", "second text"])      # mean-pooled, L2-normalised""",
+        "embedder": """embeddings = model.encode(["first text", "second text"])      # L2-normalised
 print(embeddings @ embeddings.T)""",
-        "classifier": """inputs = tokenizer("first sentence", "second sentence (or omit)", return_tensors="pt")
-with torch.no_grad():
-    logits = model(**inputs).logits
-print(logits)""",
+        "classifier": """print(model.logits("first sentence", "second sentence (or omit)"))""",
     }[kind]
     return f"""---
 license: {license}
@@ -153,9 +148,9 @@ Quantized GGUF files of [{repo}](https://huggingface.co/{repo}), {what}, made wi
 Each file is self-contained: it holds the weights, the hyperparameters, the tokenizer,
 and the head of the model. The files use the GGUF container and ggml's quantization
 formats (the ones llama.cpp uses), but llama.cpp does not know this architecture, so
-they do not load in `llama-server` or `llama-embedding`. They load through
-`python/nexterabert_v2_gguf.py` of NexteraBERTv2.cpp, which dequantizes the weights
-into the PyTorch model.
+they do not load in `llama-server` or `llama-embedding`. They run on the CPU with the
+C++ runtime of NexteraBERTv2.cpp (`nexterabertv2-cli`, or its Python binding): no
+PyTorch is needed, and the quantized types run on an int8 kernel.
 
 ## Files
 
@@ -170,16 +165,18 @@ nearest uniform type (the rule of llama.cpp).
 
 {accuracy}## Usage
 
+Build NexteraBERTv2.cpp (`cmake -B build && cmake --build build --config Release -j`), then:
+
 ```python
-import torch
 from huggingface_hub import hf_hub_download
-from nexterabert_v2_gguf import load_model     # python/ of NexteraBERTv2.cpp
+from nexterabertv2_cpp import NexteraBERTv2    # python/ of NexteraBERTv2.cpp
 
-path = hf_hub_download("{repo}-gguf", "{example}")
-model, tokenizer, meta = load_model(path)
-
+model = NexteraBERTv2(hf_hub_download("{repo}-gguf", "{example}"))
 {usage}
 ```
+
+`python/nexterabert_v2_gguf.py` of the same repository loads a file into the PyTorch
+model instead (dequantized: smaller on disk, not faster).
 
 ## License
 
@@ -237,7 +234,9 @@ def process(repo, args, api, quantizer):
             report = out / "verify.json"
             cmd = [sys.executable, str(ROOT / "python" / "verify.py"), repo,
                    *[str(out / f) for f, _, _ in files], "--limit", str(args.verify_limit),
-                   "--output", str(report)]
+                   "--runtime", args.verify_runtime, "--output", str(report),
+                   # the repos of a run share the cores: one runtime thread pool each
+                   "--threads", str(max(1, (os.cpu_count() or 4) // max(1, args.workers)))]
             if args.device:
                 cmd += ["--device", args.device]
             proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -261,7 +260,7 @@ def process(repo, args, api, quantizer):
 
         (out / "README.md").write_text(
             model_card(repo, lang, kind, task, files, rows, args.code_url,
-                       source_license(api, repo)), encoding="utf-8")
+                       source_license(api, repo), args.verify_runtime), encoding="utf-8")
         if args.upload:
             api.create_repo(target, repo_type="model", private=not args.public, exist_ok=True)
             api.upload_folder(repo_id=target, folder_path=str(out),
@@ -291,6 +290,9 @@ def main():
     ap.add_argument("--verify", action="store_true",
                     help="compare every file with the fp32 model (downloads the validation data)")
     ap.add_argument("--verify_limit", type=int, default=500)
+    ap.add_argument("--verify_runtime", choices=("cpp", "torch"), default="cpp",
+                    help="what runs the files in --verify: the C++ runtime (default) or "
+                         "PyTorch holding the dequantized weights")
     ap.add_argument("--min_cosine", type=float, default=0.97,
                     help="with --verify: a file below this cosine fails its repo "
                          "(encoders, embedders, regression heads)")

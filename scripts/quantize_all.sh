@@ -10,9 +10,11 @@
 #
 #   TYPES     file types besides F32      (default: F16 Q8_0 Q6_K Q5_K_M Q4_K_M)
 #   WORKERS   repos processed at once     (default: 4; each holds one model on disk)
-#   VERIFY    1 (default) compares every file with the PyTorch fp32 model and puts
-#             the table on the card; a file fails its repo below MIN_COSINE (0.97;
-#             encoders, embedders, regression) or MIN_AGREEMENT (0.95; classifiers)
+#   VERIFY    1 (default) runs every file in the C++ runtime, compares it with the
+#             PyTorch fp32 model and puts the table on the card; a file fails its
+#             repo below MIN_COSINE (0.97; encoders, embedders, regression) or
+#             MIN_AGREEMENT (0.95; classifiers)
+#   VERIFY_RUNTIME  cpp (default) or torch (the dequantized weights in PyTorch)
 #   UPLOAD    1 (default) pushes <repo>-gguf; PUBLIC=1 creates them public
 #   FORCE     1 redoes repos whose -gguf repo is already complete
 #   DEVICE    device of the comparison    (default: cuda if available)
@@ -57,13 +59,13 @@ fi
 if [ ! -d .venv ]; then
     "$PYTHON" -m venv .venv
     .venv/bin/pip install -q --upgrade pip
-    .venv/bin/pip install -q numpy safetensors "gguf>=0.10" huggingface_hub
+    .venv/bin/pip install -q numpy safetensors "gguf>=0.10" huggingface_hub tokenizers
     if [ "$VERIFY" = "1" ]; then
         .venv/bin/pip install -q torch "transformers>=5.10" datasets scipy
     fi
 fi
 
-ARGS=(--types $TYPES --workers "$WORKERS" --verify_limit "$VERIFY_LIMIT" --min_cosine "$MIN_COSINE" --min_agreement "$MIN_AGREEMENT")
+ARGS=(--types $TYPES --workers "$WORKERS" --verify_limit "$VERIFY_LIMIT" --verify_runtime "${VERIFY_RUNTIME:-cpp}" --min_cosine "$MIN_COSINE" --min_agreement "$MIN_AGREEMENT")
 [ -n "$ONLY" ]       && ARGS+=(--only "$ONLY")
 [ "$VERIFY" = "1" ]  && ARGS+=(--verify)
 [ "$UPLOAD" = "1" ]  && ARGS+=(--upload)

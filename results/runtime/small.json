@@ -1,0 +1,36 @@
+{
+  "repo": "RikkaBotan/NexteraBERTv2-small",
+  "runtime": "cpp",
+  "rows": [
+    {
+      "file_type": "PyTorch fp32",
+      "mib": null,
+      "n": 1370,
+      "mlm_top1": 0.41897810218978104
+    },
+    {
+      "file_type": "F32",
+      "mib": 240.1,
+      "n": 1370,
+      "mlm_top1": 0.41897810218978104,
+      "cosine": 1.0,
+      "agreement": 1.0
+    },
+    {
+      "file_type": "Q8_0",
+      "mib": 67.3,
+      "n": 1370,
+      "mlm_top1": 0.41897810218978104,
+      "cosine": 0.9998478889465332,
+      "agreement": 0.9569343065693431
+    },
+    {
+      "file_type": "Q4_K_M",
+      "mib": 44.4,
+      "n": 1370,
+      "mlm_top1": 0.40875912408759124,
+      "cosine": 0.9975975155830383,
+      "agreement": 0.8671532846715329
+    }
+  ]
+}
