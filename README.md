@@ -2,10 +2,13 @@
 
 # NexteraBERTv2.cpp
 
-GGUF conversion and quantization for NexteraBERT v2, built on
-[ggml](https://github.com/ggml-org/ggml) (the tensor library of llama.cpp). It is the
-counterpart of [NexteraBERT.cpp](https://github.com/Rikka-Botan/NexteraBERT.cpp) for
-the v2 models.
+CPU inference of NexteraBERT v2 in C++ from quantized GGUF files, built on
+[ggml](https://github.com/ggml-org/ggml) (the tensor library of llama.cpp). No
+PyTorch is needed at run time, and a quantized file runs 2.3x to 5.0x faster than the
+PyTorch fp32 model on the same CPU. It is the counterpart of
+[NexteraBERT.cpp](https://github.com/Rikka-Botan/NexteraBERT.cpp) for the v2 models.
+
+![CPU latency of NexteraBERTv2.cpp against PyTorch fp32](assets/speed.png)
 
 NexteraBERT v2 is a fast, long-context bidirectional encoder. Each block has a token
 mixer and a squared-ReLU MLP. The token mixers are:
@@ -17,26 +20,26 @@ mixer and a squared-ReLU MLP. The token mixers are:
 - **BGM2S**: a bidirectional grouped-query state-space mixer. Its cost is linear in
   input length.
 
-This repository turns the v2 models on the Hugging Face Hub into quantized GGUF files
-and measures what each file type costs in accuracy:
+This repository turns the v2 models on the Hugging Face Hub into quantized GGUF
+files, runs them, and measures what each file type costs in accuracy:
 
 | Step | Tool |
 |---|---|
 | Hugging Face checkpoint → float GGUF | `python/convert_hf_to_gguf.py` |
 | float GGUF → quantized GGUF | `nexterabertv2-quantize` (C++, ggml) |
+| run a GGUF file | `nexterabertv2-cli`, `python/nexterabertv2_cpp.py` (C API: `src/nexterabertv2.h`) |
 | GGUF → PyTorch model | `python/nexterabert_v2_gguf.py` |
 | accuracy of a file against the fp32 model | `python/verify.py` |
+| latency against PyTorch, and the figures | `python/bench.py`, `python/plot_results.py` |
 | every model on the Hub at once | `scripts/quantize_all.sh` / `python/quantize_all.py` |
 
 All three kinds of v2 repository are covered: the pretrained encoders (with the
 masked-LM head), the GLUE / JGLUE models (with the classifier and the label names),
 and the MS MARCO sentence-embedding models (mean pooling).
 
-> **Scope.** This repository makes and checks the files. It does not contain a C++
-> inference runtime for the v2 mixers (BGM2S, MUDD, the exclusive gate), so the
-> files are run through the PyTorch model, which dequantizes them on load: they are
-> smaller on disk, not faster. llama.cpp itself does not know this architecture and
-> cannot load them.
+llama.cpp itself does not know this architecture and cannot load the files; the
+runtime in `src/nexterabertv2.cpp` runs them. It needs an x86-64 CPU with AVX2, and
+uses AVX-VNNI when the CPU has it.
 
 ## Model family
 
@@ -64,10 +67,35 @@ appended: the GLUE models (`-cola`, `-sst2`, `-mrpc`, `-stsb`, `-qqp`, `-mnli`,
 `-kurte`, `-jsts`, `-livedoor`, `-toxicity`, `-marc_ja`, `-wrime`), and the
 sentence-embedding models (`-msmarco`, `-msmarco-ja`).
 
+## Speed
+
+Milliseconds of one forward pass on a Core Ultra 7 265K (18 threads), tokenization
+excluded, over real text cut to exactly the given number of tokens. The number under
+each blue point is the speed-up of the Q4_K_M file over PyTorch 2.12 in fp32, which
+is timed at the better of its default thread count and 8 threads. The figure above is
+one sequence per pass; this one is eight:
+
+![CPU latency with eight sequences per pass](assets/speed_batch8.png)
+
+| Sequences per pass | Speed-up of Q4_K_M over PyTorch fp32 |
+|---:|---|
+| 1 | 2.3x to 5.0x |
+| 8 | 2.0x to 3.5x |
+
+The speed comes from the quantized linear layers, which run on an 8-bit integer
+kernel. Every quantized type uses that kernel, so Q8_0 takes the same time as Q4_K_M:
+the type chooses size and accuracy, not speed. An F32 file runs on float kernels and
+is about as fast as PyTorch (0.65x to 2.3x); it is the reference for correctness.
+
+The F32 file reproduces the PyTorch model in the runtime (cosine 1.0000). On 500
+validation examples per model, Q8_0 stays within 0.4 points of the fp32 score and
+Q4_K_M within 1.3 points. The measurements are in `results/runtime/`.
+
 ## Results
 
-Each file is dequantized and run in the same PyTorch model as the original weights,
-so the only difference is the quantization. Scores are multiplied by 100.
+Each file is dequantized and run in the same PyTorch model as the original weights
+(`verify.py --runtime torch`), so the only difference is the quantization of the
+weights. Scores are multiplied by 100.
 
 | Model | Metric | fp32 | Q8_0 | Q5_K_M | Q4_K_M |
 |---|---|---:|---:|---:|---:|
@@ -91,8 +119,8 @@ shrinks from 634 MiB (F32) to 113 MiB (Q4_K_M); the English extratiny encoder fr
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release -j
-pip install numpy safetensors gguf huggingface_hub            # conversion
-pip install torch "transformers>=5.10" datasets scipy          # loading / verify
+pip install numpy safetensors gguf huggingface_hub tokenizers  # conversion, Python binding
+pip install torch "transformers>=5.10" datasets scipy          # verify / bench
 
 python python/convert_hf_to_gguf.py RikkaBotan/NexteraBERTv2-tiny \
     --outfile models/NexteraBERTv2-tiny-F32.gguf
@@ -102,8 +130,22 @@ python python/verify.py RikkaBotan/NexteraBERTv2-tiny \
     models/NexteraBERTv2-tiny-F32.gguf models/NexteraBERTv2-tiny-Q4_K_M.gguf
 ```
 
+Run a file in the C++ runtime (the file carries its tokenizer and label names):
+
 ```python
 import sys; sys.path.insert(0, "python")
+from nexterabertv2_cpp import NexteraBERTv2
+
+model = NexteraBERTv2("models/NexteraBERTv2-tiny-Q4_K_M.gguf")
+embeddings = model.encode(["first text", "second text"])      # (2, 384), L2-normalised
+print(model.fill_mask("The capital of France is [MASK]."))
+```
+
+A classifier file has `classify` and `logits`; `nexterabertv2-cli -m file.gguf --bench 512`
+times a file without Python. To load a file into PyTorch instead (dequantized:
+smaller on disk, not faster):
+
+```python
 from nexterabert_v2_gguf import load_model
 
 model, tokenizer, meta = load_model("models/NexteraBERTv2-tiny-Q4_K_M.gguf")
@@ -122,9 +164,9 @@ export HF_TOKEN=...            # write access, to upload the -gguf repos
 bash scripts/quantize_all.sh
 ```
 
-The script builds the quantizer, creates `.venv`, and for each of the 92 v2 repos
+The script builds the quantizer and the runtime, creates `.venv`, and for each of the 92 v2 repos
 downloads the checkpoint, converts it, quantizes it to `F16 Q8_0 Q6_K Q5_K_M Q4_K_M`,
-compares every file with the PyTorch fp32 model, writes a model card with that
+runs every file in the C++ runtime and compares it with the PyTorch fp32 model, writes a model card with that
 table, and uploads everything to `<repo>-gguf` (private unless `PUBLIC=1`). A repo whose `-gguf` repo
 is already complete is skipped, so an interrupted run can be started again. A file that
 drifts too far from the fp32 model fails its repo, which is then not uploaded: a
@@ -163,7 +205,7 @@ back as in llama.cpp (Q4_K → Q5_0, Q5_K → Q5_1, Q6_K → Q8_0). The tiny mod
 
 ## Accuracy in detail
 
-Measured with `python/verify.py` on CPU in fp32. "Agreement" is the share of
+Measured with `python/verify.py --runtime torch` on CPU in fp32. "Agreement" is the share of
 predictions equal to the fp32 model's; "cosine" compares logits (classifier),
 embeddings (embedder), or mean-pooled hidden states (encoder). WRIME and
 JCommonsenseQA in the table above use 500 validation examples each.
@@ -278,8 +320,12 @@ checkpoint (1 − cosine > 1e-3). In every model checked the F32 file matched ex
 
 - `python/convert_hf_to_gguf.py`: Hugging Face checkpoint to float GGUF
 - `tools/quantize.cpp`: the quantizer (`nexterabertv2-quantize`)
+- `src/nexterabertv2.cpp`, `src/nexterabertv2.h`: the runtime and its C API
+- `tools/cli.cpp`: `nexterabertv2-cli`
+- `python/nexterabertv2_cpp.py`: Python binding of the runtime
 - `python/nexterabert_v2_gguf.py`: loads a GGUF file into the PyTorch model
 - `python/verify.py`: compares GGUF files with the fp32 model
+- `python/bench.py`, `python/plot_results.py`: latency against PyTorch, and the figures
 - `python/quantize_all.py`, `scripts/quantize_all.sh`: all models on the Hub at once
 - `results/`: the measurements quoted above
 
