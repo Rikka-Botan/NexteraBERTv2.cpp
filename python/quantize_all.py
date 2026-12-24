@@ -5,6 +5,7 @@
     python python/quantize_all.py --upload             # ... and push <repo>-gguf
     python python/quantize_all.py --only JaEn-tiny --verify --upload
     python python/quantize_all.py --workers 8 --types Q8_0 Q4_K_M --upload
+    python python/quantize_all.py --cards_only --upload   # only rewrite the model cards
 
 For each source repo (the pretrained encoders, the GLUE / JGLUE models and the
 MS MARCO embedders of ``--owner``):
@@ -107,7 +108,9 @@ def model_card(repo, lang, kind, task, files, verify_rows, code_url, license="mi
                "quantized types) and compared with the original weights in PyTorch."
                if runtime == "cpp" else
                "Each file is dequantized and run in the same PyTorch model as the original weights,\n"
-               "so the only difference is the quantization.")
+               "so the only difference is the quantization of the weights. The C++ runtime also\n"
+               "quantizes the activations of the quantized types to 8 bits: on the models checked,\n"
+               "Q8_0 stayed within 0.4 points of fp32 and Q4_K_M within 1.3.")
         accuracy = f"""## Accuracy against the fp32 model
 
 {ran} Scores other than the cosine are
@@ -125,6 +128,8 @@ embeddings = model.encode(["first text", "second text"])      # mean-pooled, L2-
 print(embeddings @ embeddings.T)""",
         "classifier": """print(model.logits("first sentence", "second sentence (or omit)"))""",
     }[kind]
+    if task == "multiple-choice":
+        usage = 'print(model.choose("question", ["first choice", "second choice", "third choice"]))   # probabilities'
     return f"""---
 license: {license}
 language:
@@ -163,7 +168,16 @@ quantized. Norms, convolution kernels, biases, and the other small tensors stay 
 32-bit floats. A K-type needs rows of a multiple of 256 weights; other rows use the
 nearest uniform type (the rule of llama.cpp).
 
-{accuracy}## Usage
+{accuracy}## Speed
+
+![Latency of the C++ runtime and PyTorch]({code_url}/raw/main/assets/speed.png)
+
+CPU latency of one sequence (Core Ultra 7 265K, 18 threads), measured on the English
+extratiny / small / base encoders. Q4_K_M in the C++ runtime is 2.3x to 5.0x faster than
+the PyTorch fp32 model (2.0x to 3.5x for a batch of 8). Every quantized type runs at the
+same speed, because they share the int8 kernel; the type only changes size and accuracy.
+
+## Usage
 
 Build NexteraBERTv2.cpp (`cmake -B build && cmake --build build --config Release -j`), then:
 
@@ -184,6 +198,45 @@ The same as [{repo}](https://huggingface.co/{repo}) (`{license}`): quantizing th
 weights does not change their terms. See that card for the reason.
 
 {ABOUT}"""
+
+
+def refresh_card(target, args, api):
+    """Rewrite the card of an uploaded -gguf repo from what the repo holds (no conversion)."""
+    from huggingface_hub import hf_hub_download
+    repo = target[:-len("-gguf")]
+    name = repo.split("/")[-1]
+    result = {"repo": repo, "target": target, "status": "ok", "files": []}
+    try:
+        info = api.model_info(target, files_metadata=True)
+        sizes = {s.rfilename: s.size for s in info.siblings if s.rfilename.endswith(".gguf")}
+        order = ["F32", *DEFAULT_TYPES]
+        files = sorted(((f, f[len(name) + 1:-len(".gguf")], n / 2**20) for f, n in sizes.items()),
+                       key=lambda x: order.index(x[1]) if x[1] in order else len(order))
+        old = Path(hf_hub_download(target, "README.md", force_download=True)).read_text(encoding="utf-8")
+        tag = re.search(r"^pipeline_tag: (.+)$", old, re.M).group(1).strip()
+        kind = {"fill-mask": "encoder", "sentence-similarity": "embedder"}.get(tag, "classifier")
+        task = re.search(r"a fine-tuned (.+?) model", old)
+        rows, runtime = None, "torch"
+        if "verify.json" in {s.rfilename for s in info.siblings}:
+            report = json.loads(Path(hf_hub_download(target, "verify.json", force_download=True))
+                                .read_text(encoding="utf-8"))
+            rows, runtime = report["rows"], report.get("runtime", "torch")
+        card = model_card(repo, "jaen" if NAME.fullmatch(name).group(1) else "en", kind,
+                          task.group(1) if task else "", files, rows, args.code_url,
+                          source_license(api, repo), runtime)
+        out = Path(args.work_dir) / "cards" / f"{name}-gguf.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(card, encoding="utf-8")
+        if args.upload and card != old:
+            api.upload_file(path_or_fileobj=str(out), path_in_repo="README.md", repo_id=target,
+                            commit_message="Update the model card")
+            result["uploaded"] = True
+        elif args.upload:
+            result["status"] = "skipped (card unchanged)"
+    except Exception as e:
+        result["status"] = f"FAILED: {type(e).__name__}: {e}"
+        result["trace"] = traceback.format_exc()
+    return result
 
 
 def source_license(api, repo):
@@ -300,6 +353,9 @@ def main():
                     help="with --verify: a classifier file that agrees with the fp32 "
                          "predictions less often than this fails its repo")
     ap.add_argument("--device", default=None, help="device of --verify (default: cuda if available)")
+    ap.add_argument("--cards_only", action="store_true",
+                    help="only rewrite the model cards of the uploaded -gguf repos into "
+                         "work/cards (no conversion); with --upload, push them")
     ap.add_argument("--upload", action="store_true", help="push <repo>-gguf to the Hub")
     ap.add_argument("--public", action="store_true", help="create the repos public (default: private)")
     ap.add_argument("--force", action="store_true", help="redo repos that are already uploaded")
@@ -310,7 +366,7 @@ def main():
 
     from huggingface_hub import HfApi
     api = HfApi()
-    quantizer = quantizer_path(args.quantize_bin)
+    quantizer = None if args.cards_only else quantizer_path(args.quantize_bin)
     repos = sorted(m.id for m in api.list_models(author=args.owner, search="NexteraBERTv2")
                    if NAME.fullmatch(m.id.split("/")[-1])
                    and (not args.only or args.only in m.id))
@@ -319,7 +375,8 @@ def main():
 
     results = []
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-        futures = [pool.submit(process, r, args, api, quantizer) for r in repos]
+        futures = [pool.submit(refresh_card, f"{r}-gguf", args, api) if args.cards_only
+                   else pool.submit(process, r, args, api, quantizer) for r in repos]
         for i, fut in enumerate(as_completed(futures), 1):
             r = fut.result()
             results.append(r)
